@@ -20,6 +20,7 @@ Enables the hidden Dynamic Island of macOS 27 on MacBook models with a display n
   <a href="#how-it-works">How It Works</a> ·
   <a href="#requirements">Requirements</a> ·
   <a href="#usage">Usage</a> ·
+  <a href="#transparent-capsule-optional">Transparent Capsule</a> ·
   <a href="#known-limitations">Known Limitations</a> ·
   <a href="#disclaimer">Disclaimer</a>
 </p>
@@ -32,6 +33,7 @@ macOS 27 (27.3 and later) ships a Dynamic Island implementation inside MenuBarAg
 - Expanded presentations start at the top of the screen and wrap around the notch.
 - Expanded panels of system Live Activities (timers, Now Playing, AirDrop, screen recording, iPhone-mirrored activities) and battery banners are widened so their content is not hidden behind the notch.
 - Compact banners that need room on both sides of the notch, such as the AirPods "moved to iPhone" banner, are no longer cut off.
+- Optionally, `island_transparent.py` clears the capsule background and leaves a slim outlined rim. See [Transparent Capsule](#transparent-capsule-optional).
 
 ## How It Works
 
@@ -96,6 +98,28 @@ python3 enable_dynamic_island.py --disable
 ```
 
 Stops the background helper, removes login activation, restores client process widths, deletes the two preferences, and restarts MenuBarAgent.
+
+## Transparent Capsule (optional)
+
+`island_transparent.py` is a companion script that clears the island's dark capsule and leaves a thin outlined rim, so whatever sits behind the notch area shows through.
+
+```bash
+python3 island_transparent.py
+```
+
+Run it once the island is enabled. The rim is black-grey while idle and turns blue while the screen is being recorded, so the recording indicator stays recognisable.
+
+- The capsule's black fill and its backdrop blur layer are cleared; icons, text and Live Activity content stay as they are. Pass `--keep-glass` to keep the blur.
+- Stock macOS draws the recording highlight as a blue capsule a few points larger than the black one, tucked behind it. With the black fill gone, that layer would show up as a solid blue pill, so the script turns it into a 2.5 pt border and leaves the interior transparent.
+- The system rebuilds the capsule layers whenever the island changes state or the pointer hovers over it. The injected runtime therefore re-applies the transparency on a short timer and hooks `CALayer`'s background and hidden setters, so a black frame does not flash in between.
+- A small background helper watches for common screen-recording processes (`screencapture`, Screenshot, OBS, CleanShot X, and a few others) and tells the runtime through a Darwin notification when the rim should switch colour.
+
+A few things to keep in mind:
+
+- It is an in-memory patch like the main script, so it is lost when MenuBarAgent restarts or the Mac reboots. Run the script again after re-enabling the island.
+- With a transparent capsule there is no opaque shape for WindowServer to hit-test, so mostly only the content parts of the island remain clickable. The top-edge click fix from the main script stops working for the most part.
+- The hardware notch itself stays black; only the painted capsule becomes transparent.
+- Recording detection is name-based. A capture tool that is not on the list leaves the rim black-grey.
 
 ## Known Limitations
 
